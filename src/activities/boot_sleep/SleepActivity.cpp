@@ -39,6 +39,7 @@
 #include "SleepCoverAssets.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
+#include "components/icons/streak.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
@@ -633,7 +634,8 @@ void SleepActivity::paintSleepScreen() {
   const bool sleepScreenUsesRecentBooks = sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::READING_STATS_SLEEP ||
                                           sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_SLEEP ||
                                           sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP ||
-                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP;
+                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP ||
+                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::COVER_STATS_SLEEP;
   const std::string& recentBookPath = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
   if (sleepScreenUsesRecentBooks && !recentBookPath.empty()) {
     RECENT_BOOKS.ensureLoaded();
@@ -668,6 +670,8 @@ void SleepActivity::paintSleepScreen() {
       return renderMinimalStatsSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):
       return renderDashboardSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::COVER_STATS_SLEEP):
+      return renderCoverStatsSleepScreen();
     default:
       return renderDefaultSleepScreen();
   }
@@ -1099,6 +1103,200 @@ void SleepActivity::renderDashboardSleepScreen() const {
   theme.drawSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent, chapterTitle.c_str(),
                         sleepCoverFilterInvertsGeneratedScreen());
   displayMonochromeSleepScreen();
+}
+
+// Full cover above a footer with book progress and the reading streak. Like the Cover sleep
+// screen, the cover keeps its native gray levels. Panels with absolute grayscale get complete
+// four-tone planes, so the footer is drawn into each plane as plain B/W (black = 0,0 and
+// white = 1,1); Direct-capable panels such as the X3 then show it in one refresh instead of a
+// B/W intermediate frame. Other panels fall back to the B/W base plus relative overlay passes.
+void SleepActivity::renderCoverStatsSleepScreen() const {
+  const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
+  if (path.empty()) {
+    return renderDefaultSleepScreen();
+  }
+
+  const auto pageWidth = renderer.getScreenWidth();
+  const auto pageHeight = renderer.getScreenHeight();
+
+  const auto filter = SETTINGS.sleepScreenCoverFilter;
+  const bool grayAllowed = filter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::NO_FILTER;
+  const bool absolute = grayAllowed && renderer.supportsAbsoluteGrayscale();
+  const bool direct = absolute && renderer.supportsDirectGrayscale();
+  const ImageToneProfile toneProfile = imageToneProfile(absolute);
+
+  // Full-bleed: always use the cropped cover so it fills the whole screen.
+  constexpr bool cropped = true;
+  std::string coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile);
+  if (coverBmpPath.empty() && SleepCoverAssets::prepareFullCoverForPath(path, cropped, &renderer, toneProfile)) {
+    coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile);
+  }
+  FsFile file;
+  Bitmap bitmap(file, absolute, toneProfile);
+  bool coverReady = false;
+  int coverX = 0;
+  int coverY = 0;
+  float cropX = 0.0f;
+  float cropY = 0.0f;
+  if (!coverBmpPath.empty() && Storage.openFileForRead("SLP", coverBmpPath, file) &&
+      bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
+    // Trim the longer side so the cover's aspect matches the screen, then scale it to fill.
+    const float ratio = static_cast<float>(bitmap.getWidth()) / static_cast<float>(bitmap.getHeight());
+    const float screenRatio = static_cast<float>(pageWidth) / static_cast<float>(pageHeight);
+    if (ratio > screenRatio) {
+      cropX = 1.0f - (screenRatio / ratio);
+    } else {
+      cropY = 1.0f - (ratio / screenRatio);
+    }
+    const int visibleWidth = static_cast<int>(bitmap.getWidth() * (1.0f - cropX));
+    const int visibleHeight = static_cast<int>(bitmap.getHeight() * (1.0f - cropY));
+    // Smaller covers are not upscaled; keep them centered.
+    if (visibleWidth < pageWidth && visibleHeight < pageHeight) {
+      coverX = (pageWidth - visibleWidth) / 2;
+      coverY = (pageHeight - visibleHeight) / 2;
+    }
+    coverReady = true;
+  }
+
+  const float progressPercent = RecentBookProgress::loadPercent(recentBookForPath(path));
+  char percentText[16] = "";
+  if (progressPercent >= 0.0f) {
+    snprintf(percentText, sizeof(percentText), "%d%%", static_cast<int>(std::lround(progressPercent)));
+  }
+  const GlobalReadingStats globalStats = GlobalReadingStats::load();
+  ReadingStatsDateTime today;
+  const uint16_t streak = getCurrentLocalReadingStatsDateTime(today) ? globalStats.currentReadingStreak(&today) : 0;
+  char streakText[48];
+  if (streak == 0) {
+    snprintf(streakText, sizeof(streakText), "%s", tr(STR_STATS_NO_STREAK));
+  } else {
+    snprintf(streakText, sizeof(streakText), tr(STR_STATS_DAY_STREAK_FORMAT), static_cast<unsigned>(streak));
+  }
+
+  // Floating pill near the bottom: "NN%" | flame + streak, with a slim progress bar underneath.
+  constexpr int iconSize = 22;
+  constexpr int iconGap = 6;
+  constexpr int pillPadX = 18;
+  constexpr int pillPadY = 10;
+  constexpr int itemGap = 22;
+  constexpr int barHeight = 3;
+  constexpr int barGap = 8;
+  constexpr int pillRadius = 14;
+  constexpr int bottomMargin = 28;
+  const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  const int percentWidth =
+      percentText[0] != '\0' ? renderer.getTextWidth(UI_10_FONT_ID, percentText, EpdFontFamily::BOLD) : 0;
+  const int streakWidth = iconSize + iconGap + renderer.getTextWidth(UI_10_FONT_ID, streakText);
+  const bool showBar = progressPercent >= 0.0f;
+  const int contentWidth = percentWidth + (percentWidth > 0 ? itemGap : 0) + streakWidth;
+  const int rowHeight = std::max(lineHeight, iconSize);
+  const int pillWidth = std::min(static_cast<int>(pageWidth) - 32, contentWidth + pillPadX * 2);
+  const int pillHeight = pillPadY * 2 + rowHeight + (showBar ? barGap + barHeight : 0);
+  const int pillX = (pageWidth - pillWidth) / 2;
+  const int pillY = pageHeight - bottomMargin - pillHeight;
+
+  const auto drawOverlay = [&]() {
+    renderer.fillRoundedRect(pillX, pillY, pillWidth, pillHeight, pillRadius, Color::White);
+    renderer.drawRoundedRect(pillX, pillY, pillWidth, pillHeight, 1, pillRadius, true);
+    const int rowCenterY = pillY + pillPadY + rowHeight / 2;
+    const int textY = rowCenterY - lineHeight / 2;
+    int x = pillX + (pillWidth - contentWidth) / 2;
+    if (percentWidth > 0) {
+      renderer.drawText(UI_10_FONT_ID, x, textY, percentText, true, EpdFontFamily::BOLD);
+      x += percentWidth + itemGap;
+    }
+    renderer.drawIcon(StreakIcon, x, rowCenterY - iconSize / 2, iconSize, iconSize);
+    renderer.drawText(UI_10_FONT_ID, x + iconSize + iconGap, textY, streakText);
+    if (showBar) {
+      const int barX = pillX + pillPadX;
+      const int barWidth = pillWidth - pillPadX * 2;
+      const int barY = pillY + pillPadY + rowHeight + barGap;
+      renderer.fillRect(barX, barY, barWidth, barHeight, false);
+      renderer.drawRect(barX, barY, barWidth, barHeight);
+      renderer.fillRect(barX, barY, static_cast<int>(barWidth * std::min(progressPercent, 100.0f) / 100.0f), barHeight);
+    }
+  };
+
+  const auto drawCover = [&]() {
+    return renderer.drawBitmap(bitmap, coverX, coverY, pageWidth - coverX * 2, pageHeight - coverY * 2, cropX, cropY);
+  };
+
+  // B/W frame: the final image when gray is unavailable, or the base the UltraChip conditioning needs.
+  const auto drawBwFrame = [&]() {
+    renderer.clearScreen();
+    if (coverReady && (bitmap.rewindToData() != BmpReaderError::Ok || !drawCover())) {
+      coverReady = false;
+    }
+    if (!coverReady) {
+      LOG_DBG("SLP", "No cover for Cover + Stats sleep screen: %s", path.c_str());
+      const std::string recentTitle = recentTitleForPath(path);
+      const std::string title = recentTitle.empty() ? filenameFromPath(path) : recentTitle;
+      const std::string visibleTitle =
+          renderer.truncatedText(UI_12_FONT_ID, title.c_str(), pageWidth - 48, EpdFontFamily::BOLD);
+      renderer.drawCenteredText(UI_12_FONT_ID, pageHeight / 2, visibleTitle.c_str(), true, EpdFontFamily::BOLD);
+    }
+    drawOverlay();
+    if (filter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::INVERTED_BLACK_AND_WHITE) {
+      renderer.invertScreen();
+    }
+  };
+  const auto finishBw = [&]() {
+    renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+    file.close();
+  };
+
+  const bool gray = coverReady && grayAllowed && bitmap.hasGreyscale();
+  if (!gray) {
+    drawBwFrame();
+    return finishBw();
+  }
+
+  // Direct skips the B/W intermediate entirely; the other modes still paint the base first.
+  if (direct) {
+    if (!renderer.displayDirectGrayscaleBase()) {
+      drawBwFrame();
+      return finishBw();
+    }
+  } else {
+    drawBwFrame();
+    if (!coverReady) return finishBw();
+    if (absolute) {
+      if (!renderer.displayAbsoluteGrayscaleBase()) return finishBw();
+    } else {
+      renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+    }
+  }
+
+  // Any failure from here cancels the pending gray pass (setRenderMode(BW) does that) and shows the
+  // B/W frame, so the panel never keeps the pre-sleep screen.
+  const auto fallBackToBw = [&](const char* reason) {
+    LOG_ERR("SLP", "Cover + Stats gray pass failed: %s", reason);
+    renderer.setRenderMode(GfxRenderer::BW);
+    drawBwFrame();
+    finishBw();
+  };
+
+  // Absolute planes are complete images where white is (1,1) and black is (0,0) — the same bits a
+  // B/W draw produces — so the pill is drawn on top of the cover in each plane. Overlay masks instead
+  // start empty each pass; clearing the pill area keeps the B/W base (which already has the pill).
+  for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+    if (bitmap.rewindToData() != BmpReaderError::Ok) return fallBackToBw("rewind");
+    renderer.clearScreen(absolute ? 0xFF : 0x00);
+    renderer.setRenderMode(mode);
+    if (!drawCover()) return fallBackToBw("draw");
+    if (absolute) {
+      drawOverlay();
+    } else {
+      renderer.fillRect(pillX, pillY, pillWidth, pillHeight, true);
+    }
+    if (mode == GfxRenderer::GRAYSCALE_LSB)
+      renderer.copyGrayscaleLsbBuffers();
+    else
+      renderer.copyGrayscaleMsbBuffers();
+  }
+  renderer.displayGrayBuffer(TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.setRenderMode(GfxRenderer::BW);
+  file.close();
 }
 
 void SleepActivity::renderLastScreenSleepScreen() const {

@@ -1405,7 +1405,129 @@ const std::string& Epub::getLanguage() const {
 }
 
 bool Epub::hasCoverImage() const {
+  if (hasCustomCover()) return true;
   return bookMetadataCache && bookMetadataCache->isLoaded() && !bookMetadataCache->coreMetadata.coverItemHref.empty();
+}
+
+namespace {
+constexpr char CUSTOM_COVER_DIR[] = "/.crosspoint/custom_covers";
+}  // namespace
+
+std::string Epub::customCoverBasePath() const {
+  if (cachePath.empty()) return {};
+  const size_t slash = cachePath.find_last_of('/');
+  const std::string dirName = slash == std::string::npos ? cachePath : cachePath.substr(slash + 1);
+  if (dirName.empty()) return {};
+  return std::string(CUSTOM_COVER_DIR) + "/" + dirName;
+}
+
+std::string Epub::getCustomCoverPath() const {
+  const std::string base = customCoverBasePath();
+  if (base.empty()) return {};
+  for (const char* ext : {".jpg", ".png"}) {
+    const std::string candidate = base + ext;
+    if (Storage.exists(candidate.c_str())) return candidate;
+  }
+  return {};
+}
+
+std::string Epub::effectiveCoverHref() const {
+  std::string custom = getCustomCoverPath();
+  if (!custom.empty()) return custom;
+  if (!bookMetadataCache || !bookMetadataCache->isLoaded()) return {};
+  return bookMetadataCache->coreMetadata.coverItemHref;
+}
+
+void Epub::removeDerivedCoverFiles() const {
+  // Cover and thumbnail BMPs are rebuilt on demand. Keep cover_src.* (the EPUB's own cover).
+  auto dir = Storage.open(cachePath.c_str());
+  if (!dir || !dir.isDirectory()) {
+    if (dir) dir.close();
+    return;
+  }
+  std::vector<std::string> doomed;
+  char name[128];
+  for (auto file = dir.openNextFile(); file; file = dir.openNextFile()) {
+    const bool isDir = file.isDirectory();
+    file.getName(name, sizeof(name));
+    file.close();
+    if (isDir) continue;
+    const std::string_view n{name};
+    const bool cover = n.rfind("cover", 0) == 0 && n.rfind("cover_src", 0) != 0;
+    const bool thumb = n.rfind("thumb", 0) == 0;
+    if ((cover || thumb) && n.size() > 4 && n.substr(n.size() - 4) == ".bmp") doomed.emplace_back(name);
+  }
+  dir.close();
+  for (const auto& n : doomed) {
+    const std::string path = cachePath + "/" + n;
+    if (!Storage.remove(path.c_str())) LOG_ERR("EBP", "Could not remove cached cover: %s", path.c_str());
+  }
+}
+
+bool Epub::setCustomCover(const std::string& imagePath) const {
+  const bool jpg = FsHelpers::hasJpgExtension(imagePath);
+  if (!jpg && !FsHelpers::hasPngExtension(imagePath)) {
+    LOG_ERR("EBP", "Custom cover must be JPG or PNG: %s", imagePath.c_str());
+    return false;
+  }
+  const std::string base = customCoverBasePath();
+  if (base.empty() || !Storage.ensureDirectoryExists(CUSTOM_COVER_DIR)) return false;
+  const std::string target = base + (jpg ? ".jpg" : ".png");
+  const std::string tmp = base + ".tmp";
+  Storage.remove(tmp.c_str());
+
+  FsFile in;
+  FsFile out;
+  if (!Storage.openFileForRead("EBP", imagePath, in)) return false;
+  if (!Storage.openFileForWrite("EBP", tmp, out)) {
+    in.close();
+    return false;
+  }
+  uint8_t buf[1024];
+  bool ok = true;
+  for (;;) {
+    const int n = in.read(buf, sizeof(buf));
+    if (n < 0) {
+      ok = false;
+      break;
+    }
+    if (n == 0) break;
+    if (out.write(buf, static_cast<size_t>(n)) != static_cast<size_t>(n)) {
+      ok = false;
+      break;
+    }
+  }
+  in.close();
+  ok = out.close() && ok;
+  if (!ok) {
+    Storage.remove(tmp.c_str());
+    LOG_ERR("EBP", "Failed to copy custom cover: %s", imagePath.c_str());
+    return false;
+  }
+  for (const char* ext : {".jpg", ".png"}) {
+    const std::string old = base + ext;
+    if (Storage.exists(old.c_str())) Storage.remove(old.c_str());
+  }
+  if (!Storage.rename(tmp.c_str(), target.c_str())) {
+    Storage.remove(tmp.c_str());
+    LOG_ERR("EBP", "Failed to publish custom cover: %s", target.c_str());
+    return false;
+  }
+  removeDerivedCoverFiles();
+  LOG_INF("EBP", "Custom cover set: %s", target.c_str());
+  return true;
+}
+
+bool Epub::clearCustomCover() const {
+  const std::string base = customCoverBasePath();
+  if (base.empty()) return false;
+  bool ok = true;
+  for (const char* ext : {".jpg", ".png"}) {
+    const std::string path = base + ext;
+    if (Storage.exists(path.c_str()) && !Storage.remove(path.c_str())) ok = false;
+  }
+  removeDerivedCoverFiles();
+  return ok;
 }
 
 std::string Epub::getCoverBmpPath(bool cropped, ImageToneProfile toneProfile) const {
@@ -1502,7 +1624,7 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
     return false;
   }
 
-  const auto coverImageHref = bookMetadataCache->coreMetadata.coverItemHref;
+  const auto coverImageHref = effectiveCoverHref();
   if (coverImageHref.empty()) {
     LOG_ERR("EBP", "No known cover image");
     return false;
@@ -1603,7 +1725,7 @@ bool Epub::generateThumbBmp(int width, int height, const GfxRenderer* renderer, 
 bool Epub::tryGenerateJpegThumbPair(int width, int height, int secondWidth, int secondHeight,
                                     const GfxRenderer& renderer, int readerFontId) const {
   if (!bookMetadataCache || !bookMetadataCache->isLoaded()) return false;
-  const auto& href = bookMetadataCache->coreMetadata.coverItemHref;
+  const auto href = effectiveCoverHref();
   if (!FsHelpers::hasJpgExtension(href)) return false;
 
   std::string sourcePath;
@@ -1653,8 +1775,9 @@ bool Epub::generateCoverGridThumbnail(int width, int height, const GfxRenderer* 
   if (!parseContentOpf(*metadata, /*writeSpineEntries=*/false, /*collectCssFiles=*/false)) {
     return false;
   }
-  return generateThumbBmpInternal(width, height, false, renderer, readerFontId, &metadata->coverItemHref,
-                                  MonoDither::PreserveTones);
+  const std::string custom = getCustomCoverPath();
+  return generateThumbBmpInternal(width, height, false, renderer, readerFontId,
+                                  custom.empty() ? &metadata->coverItemHref : &custom, MonoDither::PreserveTones);
 }
 
 bool Epub::generateAdaptiveThumbBmp(int width, int height, const GfxRenderer* renderer, const int readerFontId) const {
@@ -1672,6 +1795,11 @@ std::string Epub::getCachedCoverImagePath(const std::string& coverImageHref) con
 }
 
 bool Epub::ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath) const {
+  // A custom cover is already a plain file on the SD card.
+  if (coverImageHref.rfind(CUSTOM_COVER_DIR, 0) == 0) {
+    outPath = coverImageHref;
+    return Storage.exists(outPath.c_str());
+  }
   outPath = getCachedCoverImagePath(coverImageHref);
   if (outPath.empty()) {
     LOG_ERR("EBP", "Cover image is not a supported format, cannot cache source");
@@ -1726,12 +1854,12 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     return true;
   }
 
-  if (!coverHrefOverride && (!bookMetadataCache || !bookMetadataCache->isLoaded())) {
+  if (!coverHrefOverride && !hasCustomCover() && (!bookMetadataCache || !bookMetadataCache->isLoaded())) {
     LOG_ERR("EBP", "Cannot generate thumb BMP, cache not loaded");
     return false;
   }
 
-  const auto& coverImageHref = coverHrefOverride ? *coverHrefOverride : bookMetadataCache->coreMetadata.coverItemHref;
+  const std::string coverImageHref = coverHrefOverride ? *coverHrefOverride : effectiveCoverHref();
   if (coverImageHref.empty()) {
     LOG_DBG("EBP", "No known cover image for thumbnail");
   } else if (FsHelpers::hasJpgExtension(coverImageHref)) {

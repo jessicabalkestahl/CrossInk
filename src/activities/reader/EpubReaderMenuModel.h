@@ -37,6 +37,8 @@ enum class EpubReaderMenuAction : uint8_t {
   STATUS_BAR_SETTINGS,
   RESET_BOOK_READER_SETTINGS,
   SET_BOOK_READER_SETTINGS_AS_DEFAULT,
+  CHANGE_COVER,
+  RESTORE_COVER,
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -158,6 +160,8 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   SendNearbyBook,
   BookWordHoldAction,
   SetBookReaderSettingsAsDefault,
+  ChangeCover,
+  RestoreCover,
 };
 
 struct ReaderDrawerAvailability {
@@ -171,10 +175,11 @@ struct ReaderDrawerAvailability {
   bool globalStatsEnabled = true;
   bool bookStatsEnabled = true;
   bool hasBookReaderOverrides = false;
+  bool hasCustomCover = false;
 };
 
 struct ReaderDrawerTabCatalog {
-  std::array<ReaderDrawerCatalogItem, 13> items{};
+  std::array<ReaderDrawerCatalogItem, 15> items{};
   uint8_t count = 0;
 
   constexpr void add(const ReaderDrawerCatalogItem item) { items[count++] = item; }
@@ -250,6 +255,8 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   settings.add(ReaderDrawerCatalogItem::RenderMode);
   settings.add(ReaderDrawerCatalogItem::IndexingMethod);
   settings.add(ReaderDrawerCatalogItem::ToggleCompleted);
+  settings.add(ReaderDrawerCatalogItem::ChangeCover);
+  if (available.hasCustomCover) settings.add(ReaderDrawerCatalogItem::RestoreCover);
   if (available.globalStatsEnabled) settings.add(ReaderDrawerCatalogItem::TrackBookStats);
   if (available.showReadingPaceReset) settings.add(ReaderDrawerCatalogItem::ResetReadingPace);
   settings.add(ReaderDrawerCatalogItem::DeleteCache);

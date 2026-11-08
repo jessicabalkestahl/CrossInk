@@ -509,9 +509,10 @@ EpubReaderDrawerActivity::EpubReaderDrawerActivity(
 }
 
 void EpubReaderDrawerActivity::refreshRootRows() {
-  const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(
-      {hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset, stablePageCount > 0,
-       !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled, hasBookReaderOverrides});
+  const ReaderDrawerCatalog catalog =
+      makeReaderDrawerCatalog({hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset,
+                               stablePageCount > 0, !mappedInput.hasTouchHardware(), globalStatsEnabled,
+                               bookStatsEnabled, hasBookReaderOverrides, epub && epub->hasCustomCover()});
   for (size_t tab = 0; tab < rootRows.size(); ++tab) {
     rootRows[tab].reserve(catalog[tab].count);
     rootRows[tab].assign(catalog[tab].items.begin(), catalog[tab].items.begin() + catalog[tab].count);
@@ -1962,6 +1963,12 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::DeleteCache:
       closeAndReturn(false, EpubReaderMenuAction::DELETE_CACHE);
       return;
+    case RowId::ChangeCover:
+      closeAndReturn(false, EpubReaderMenuAction::CHANGE_COVER);
+      return;
+    case RowId::RestoreCover:
+      closeAndReturn(false, EpubReaderMenuAction::RESTORE_COVER);
+      return;
     case RowId::DeleteStats:
       closeAndReturn(false, EpubReaderMenuAction::DELETE_STATS);
       return;
@@ -3335,6 +3342,10 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_SET_BOOK_READER_SETTINGS_AS_DEFAULT);
     case RowId::DeleteCache:
       return tr(STR_DELETE_CACHE);
+    case RowId::ChangeCover:
+      return tr(STR_CHANGE_COVER);
+    case RowId::RestoreCover:
+      return tr(STR_RESTORE_ORIGINAL_COVER);
     case RowId::DeleteStats:
       return tr(STR_DELETE_BOOK_STATS);
     case RowId::AutoPageTurn:
@@ -3538,6 +3549,7 @@ bool EpubReaderDrawerActivity::rowShowsNavigationCaret(const RowId row) const {
     case RowId::SetBookReaderSettingsAsDefault:
     case RowId::DeleteBookmarks:
     case RowId::DeleteCache:
+    case RowId::RestoreCover:
     case RowId::DeleteStats:
     case RowId::SyncProgress:
     case RowId::NearbyPositionSync:

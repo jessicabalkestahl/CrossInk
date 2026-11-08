@@ -23,7 +23,7 @@ struct Rect;
 class FileBrowserActivity final : public Activity {
  public:
   // Picker modes return their selected path via ActivityResult.
-  enum class Mode { Books, PickFirmware, PickDirectory, PickRecoveryFirmware };
+  enum class Mode { Books, PickFirmware, PickDirectory, PickRecoveryFirmware, PickImage };
 
  private:
   // FreeInkApp hosts the file list (themed rows, icons, touch routing); the
@@ -66,6 +66,8 @@ class FileBrowserActivity final : public Activity {
   Mode mode = Mode::Books;
   StrId directoryPickerTitle;
   bool picksFirmware() const { return mode == Mode::PickFirmware || mode == Mode::PickRecoveryFirmware; }
+  // Pickers that return a chosen file to the caller instead of opening it.
+  bool picksFile() const { return picksFirmware() || mode == Mode::PickImage; }
   size_t recoveryOffset = 0;
   bool recoveryMore = false;
 

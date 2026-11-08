@@ -178,6 +178,14 @@ class Epub {
   const std::string& getLanguage() const;
   // True when parsed EPUB metadata identifies a cover image. Requires load().
   bool hasCoverImage() const;
+  // Custom cover chosen on the device. Stored outside the book cache in
+  // /.crosspoint/custom_covers/ so clearing the reading cache keeps it.
+  std::string getCustomCoverPath() const;  // Existing custom cover, or empty.
+  bool hasCustomCover() const { return !getCustomCoverPath().empty(); }
+  // Copies a .jpg/.jpeg/.png from the SD card as this book's cover and drops cached cover BMPs.
+  bool setCustomCover(const std::string& imagePath) const;
+  // Removes the custom cover and cached cover BMPs so the EPUB's own cover is used again.
+  bool clearCustomCover() const;
   std::string getCoverBmpPath(bool cropped = false, ImageToneProfile toneProfile = ImageToneProfile::Legacy) const;
   bool generateCoverBmp(bool cropped = false, const GfxRenderer* renderer = nullptr, int readerFontId = 0,
                         ImageToneProfile toneProfile = ImageToneProfile::Legacy) const;
@@ -283,6 +291,10 @@ class Epub {
  private:
   std::string getCachedCoverImagePath(const std::string& coverImageHref) const;
   bool ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath) const;
+  // The custom cover path when one exists, else the EPUB's own cover href.
+  std::string effectiveCoverHref() const;
+  std::string customCoverBasePath() const;
+  void removeDerivedCoverFiles() const;
   bool generateThumbBmpInternal(int width, int height, bool adaptiveContain, const GfxRenderer* renderer,
                                 int readerFontId, const std::string* coverHrefOverride = nullptr,
                                 MonoDither monoDither = MonoDither::Atkinson) const;

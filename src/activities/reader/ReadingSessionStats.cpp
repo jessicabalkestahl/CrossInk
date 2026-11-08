@@ -9,7 +9,7 @@ void ReadingSessionDates::accept(const ReadingStatsDateTime& end, const uint8_t 
   if (!isValidReadingStatsInterval(intervalStart, end, intervalOffset, offset, seconds)) return;
   if (!firstDate.isValid()) firstDate = intervalStart.date;
   recordReadingSpanIntoBuckets(timeOfDaySeconds, dayOfWeekSeconds, intervalStart, seconds);
-  recordReadingSpanIntoHistory(anchorDay, historyBits, intervalStart, seconds);
+  recordReadingSpanIntoHistory(anchorDay, historyBits, toReadingDayDateTime(intervalStart), seconds);
 }
 
 void ReadingSessionDates::apply(BookReadingStats& book, GlobalReadingStats& global) const {

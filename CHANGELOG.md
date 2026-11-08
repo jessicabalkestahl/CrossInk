@@ -1,3 +1,24 @@
+## [1.1.0] - 2026-12-30
+
+Based on CrossInk v2.1.0.
+
+### Added
+
+- Change Cover (reader menu > Settings): use any JPG or PNG on the SD card as a book's cover on Home, in the library and on the sleep screen. Restore Original Cover brings the original back. Custom covers are kept in `/.crosspoint/custom_covers/` and survive cache clears.
+- Fork builds for the EEGO Reader A4.
+
+### Changed
+
+- Cover + Stats sleep screen: the cover now fills the whole screen, with progress and streak in a small floating label at the bottom.
+- Streak Day Starts At also applies to the reading sessions recorded by CrossInk 2.x.
+
+## [1.0.0] - 2026-11-08
+
+### Added
+
+- Cover + Stats sleep screen: the current book's cover in grayscale with a footer showing book progress and your reading streak.
+- Streak Day Starts At setting (System > Reading Stats) lets late-night reading count toward the previous day's streak. Defaults to Midnight; can be set from 1 AM to 5 AM.
+
 ## [v2.1.0] - 2026-12-22
 
 ### Added

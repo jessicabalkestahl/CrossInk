@@ -141,6 +141,14 @@ bool acceptFirmware(const char* name, bool isDir) {
   return isDir || FsHelpers::checkFileExtension(std::string_view{name}, ".bin");
 }
 
+bool acceptImage(const char* name, bool isDir) {
+  if (isMacOSMetadataEntry(name) || isWindowsMetadataEntry(name) || (!SETTINGS.showHiddenFiles && name[0] == '.')) {
+    return false;
+  }
+  return isDir || FsHelpers::hasJpgExtension(std::string_view{name}) ||
+         FsHelpers::hasPngExtension(std::string_view{name});
+}
+
 bool acceptDirectory(const char* name, const bool isDir) {
   return isDir && !isMacOSMetadataEntry(name) && !isWindowsMetadataEntry(name) &&
          (SETTINGS.showHiddenFiles || name[0] != '.');
@@ -233,7 +241,10 @@ bool FileBrowserActivity::loadFilesIntoVector(size_t cap, bool& overflow) {
     return false;
   }
 
-  const auto accept = picksFirmware() ? acceptFirmware : (mode == Mode::PickDirectory ? acceptDirectory : acceptCommon);
+  const auto accept = picksFirmware()               ? acceptFirmware
+                      : mode == Mode::PickImage     ? acceptImage
+                      : mode == Mode::PickDirectory ? acceptDirectory
+                                                    : acceptCommon;
 
   size_t skip = recoveryOffset;
   const size_t reserveRows = std::min<size_t>(cap, INDEX_THRESHOLD) + (mode == Mode::PickRecoveryFirmware ? 2 : 0);
@@ -360,8 +371,10 @@ void FileBrowserActivity::loadFilesLocked() {
   if (fileIndex && indexEntry) {
     GUI.drawPopup(renderer, tr(STR_LOADING));
 
-    const auto accept =
-        picksFirmware() ? acceptFirmware : (mode == Mode::PickDirectory ? acceptDirectory : acceptCommon);
+    const auto accept = picksFirmware()               ? acceptFirmware
+                        : mode == Mode::PickImage     ? acceptImage
+                        : mode == Mode::PickDirectory ? acceptDirectory
+                                                      : acceptCommon;
     if (fileIndex->open(basepath.c_str(), accept)) {
       usingIndex = true;
       return;
@@ -1032,7 +1045,7 @@ void FileBrowserActivity::activateSelected() {
   const bool isDirectory = (entry.back() == '/');
 
   // Firmware picker: select file -> return path; navigate into directories normally.
-  if (picksFirmware() && !isDirectory) {
+  if (picksFile() && !isDirectory) {
     std::string cleanBasePath = basepath;
     if (cleanBasePath.back() != '/') cleanBasePath += "/";
     ActivityResult res{FilePathResult{cleanBasePath + entry}};
@@ -1531,8 +1544,9 @@ void FileBrowserActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   std::string folderName =
-      picksFirmware()
-          ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
+      picksFirmware() ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
+      : mode == Mode::PickImage
+          ? std::string(tr(STR_SELECT_COVER_IMAGE))
           : (mode == Mode::PickDirectory
                  ? std::string(I18N.get(directoryPickerTitle))
                  : ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1)));
@@ -1564,7 +1578,7 @@ void FileBrowserActivity::render(RenderLock&&) {
   // In PickFirmware mode, Confirm on a .bin returns the path to the caller (not "open"); show
   // STR_SELECT instead. Directories in the same picker still descend, so keep STR_OPEN there.
   const bool selectingFirmwareFile =
-      picksFirmware() && visibleEntries > 0 && std::string(entryNameAt(selectorIndex)).back() != '/';
+      picksFile() && visibleEntries > 0 && std::string(entryNameAt(selectorIndex)).back() != '/';
   const char* confirmLabel = visibleEntries == 0 ? "" : (selectingFirmwareFile ? tr(STR_SELECT) : tr(STR_OPEN));
   const auto labels = mappedInput.mapLabels(
       backLabel, confirmLabel, visibleEntries == 0 || mode == Mode::PickDirectory ? "" : tr(STR_DIR_UP),

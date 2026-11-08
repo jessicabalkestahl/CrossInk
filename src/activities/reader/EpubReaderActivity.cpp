@@ -46,6 +46,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "../home/FileBrowserActivity.h"
 #include "../settings/DictionarySelectActivity.h"
 #include "../settings/KOReaderSettingsActivity.h"
 #include "AutoPageTurnInterval.h"
@@ -4871,6 +4872,49 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
             }
             onGoHome();
           });
+      break;
+    }
+    case EpubReaderMenuAction::CHANGE_COVER: {
+      auto picker =
+          makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput, "/", FileBrowserActivity::Mode::PickImage);
+      if (!picker) {
+        LOG_ERR("ERS", "Cannot open cover picker");
+        requestUpdate();
+        break;
+      }
+      pauseReadingPaceTimer("change_cover");
+      startActivityForResult(std::move(picker), [this, returnToReaderMenu](const ActivityResult& result) {
+        resumeReadingPaceTimer("change_cover_return");
+        const auto* picked = result.isCancelled ? nullptr : std::get_if<FilePathResult>(&result.data);
+        if (!picked || !epub) {
+          if (returnToReaderMenu)
+            openReaderMenu();
+          else
+            requestUpdate();
+          return;
+        }
+        bool changed = false;
+        {
+          RenderLock lock(*this);
+          changed = epub->setCustomCover(picked->path);
+          drawToast(renderer, changed ? tr(STR_COVER_UPDATED) : tr(STR_COVER_CHANGE_FAILED));
+        }
+        if (changed) updateRecentBookEntry();
+        delay(1000);
+        requestUpdate();
+      });
+      break;
+    }
+    case EpubReaderMenuAction::RESTORE_COVER: {
+      bool restored = false;
+      {
+        RenderLock lock(*this);
+        restored = epub && epub->clearCustomCover();
+        drawToast(renderer, restored ? tr(STR_COVER_RESTORED) : tr(STR_COVER_CHANGE_FAILED));
+      }
+      if (restored) updateRecentBookEntry();
+      delay(1000);
+      requestUpdate();
       break;
     }
     case EpubReaderMenuAction::RESET_READING_PACE: {

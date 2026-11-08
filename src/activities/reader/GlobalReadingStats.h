@@ -60,6 +60,8 @@ struct GlobalReadingStats {
 
   void recordReadingSpan(const ReadingStatsDateTime& localStart, uint32_t seconds);
   uint16_t currentReadingStreak(const ReadingStatsDate* today) const;
+  // Applies the Streak Day Starts At setting before counting.
+  uint16_t currentReadingStreak(const ReadingStatsDateTime* now) const;
   uint16_t displayLongestReadingStreak() const;
 
   // Separate server calendar; never included in loadForUpload() or nearby exports.

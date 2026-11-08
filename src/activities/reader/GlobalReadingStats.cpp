@@ -525,7 +525,7 @@ void resetGlobalReadingStatsForTest() {
 
 void GlobalReadingStats::recordReadingSpan(const ReadingStatsDateTime& localStart, const uint32_t seconds) {
   recordReadingSpanIntoBuckets(timeOfDaySeconds, dayOfWeekSeconds, localStart, seconds);
-  recordReadingSpanIntoHistory(readingHistoryAnchorDay, readingHistoryBits, localStart, seconds);
+  recordReadingSpanIntoHistory(readingHistoryAnchorDay, readingHistoryBits, toReadingDayDateTime(localStart), seconds);
 
   const uint16_t historyLongest = computeReadingHistoryLongestStreak(readingHistoryAnchorDay, readingHistoryBits);
   if (historyLongest > longestReadingStreak) {
@@ -541,6 +541,12 @@ uint16_t GlobalReadingStats::currentReadingStreak(const ReadingStatsDate* today)
     return computeReadingHistoryCurrentStreak(server.readingHistoryAnchorDay, server.readingHistoryBits, today);
   }
   return computeReadingHistoryCurrentStreak(readingHistoryAnchorDay, readingHistoryBits, today);
+}
+
+uint16_t GlobalReadingStats::currentReadingStreak(const ReadingStatsDateTime* now) const {
+  if (now == nullptr) return currentReadingStreak(static_cast<const ReadingStatsDate*>(nullptr));
+  const ReadingStatsDate readingDay = toReadingDayDateTime(*now).date;
+  return currentReadingStreak(&readingDay);
 }
 
 uint16_t GlobalReadingStats::displayLongestReadingStreak() const {
