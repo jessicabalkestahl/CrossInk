@@ -1,0 +1,7 @@
+# Day / Night frontlight preset buttons. Regenerate with:
+# python3 scripts/generate_icons.py --library lucide \
+#   --manifest src/components/icons/lightPresetIcons.manifest \
+#   --sizes 24 \
+#   --out src/components/icons/lightPresetIcons.h
+sun = sun
+moon = moon

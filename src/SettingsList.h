@@ -618,9 +618,9 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // UI consumers own their descriptors; persistence visits and releases each entry.
 // Counts include conditional publisher-font, touch and slide-switch entries.
 #if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 115 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0);
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 120 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0);
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 114 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0);
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 119 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0);
 #endif
 
 #if FREEINK_DEVICE_PICCO
@@ -837,7 +837,11 @@ inline void addSettingByName(std::vector<SettingInfo>& target, const std::vector
 
 inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> readerSettings;
-  readerSettings.reserve(11);
+  readerSettings.reserve(13);
+  // Moved here from Home so Home stays minimal.
+  if (SETTINGS.shouldTrackReadingStats())
+    readerSettings.push_back(SettingInfo::Action(StrId::STR_READING_STATS, SettingAction::OpenReadingStats));
+  readerSettings.push_back(SettingInfo::Action(StrId::STR_BOOKMARKS_AND_CLIPPINGS, SettingAction::OpenSavedItems));
   readerSettings.push_back(SettingInfo::Submenu(StrId::STR_READER_FONT_OPTIONS, SettingAction::ReaderFontOptions));
   readerSettings.push_back(SettingInfo::Submenu(StrId::STR_READER_PAGE_LAYOUT, SettingAction::ReaderPageLayout));
   readerSettings.push_back(SettingInfo::Action(StrId::STR_STATUS_BARS, SettingAction::CustomiseStatusBar));
@@ -852,10 +856,13 @@ inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<
 
 inline std::vector<SettingInfo> buildBookReaderSettingsParentList(const std::vector<SettingInfo>& allSettings) {
   auto settings = buildReaderSettingsParentList(allSettings);
-  settings.erase(
-      std::remove_if(settings.begin(), settings.end(),
-                     [](const SettingInfo& setting) { return setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN; }),
-      settings.end());
+  settings.erase(std::remove_if(settings.begin(), settings.end(),
+                                [](const SettingInfo& setting) {
+                                  return setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
+                                         setting.action == SettingAction::OpenReadingStats ||
+                                         setting.action == SettingAction::OpenSavedItems;
+                                }),
+                 settings.end());
   return settings;
 }
 
@@ -1063,7 +1070,7 @@ inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::v
 
 inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> displaySettings;
-  displaySettings.reserve(10 + (SETTINGS.slideSwitchControlsDarkMode() ? 0 : SETTINGS.darkModeScheduleEnabled ? 3 : 1));
+  displaySettings.reserve(11 + (SETTINGS.slideSwitchControlsDarkMode() ? 0 : SETTINGS.darkModeScheduleEnabled ? 3 : 1));
 
   auto addDisplaySetting = [&](StrId nameId) {
     const auto it = std::find_if(allSettings.begin(), allSettings.end(),
@@ -1074,6 +1081,7 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   };
 
   displaySettings.push_back(SettingInfo::Submenu(StrId::STR_SLEEP_SCREEN, SettingAction::DisplaySleepScreen));
+  if (SETTINGS.uiTheme == CrossPointSettings::UI_THEME::MOCHI) addDisplaySetting(StrId::STR_PET_NAME);
   if (Frontlight.present()) {
     displaySettings.push_back(SettingInfo::Submenu(StrId::STR_FRONTLIGHT, SettingAction::DisplayFrontlight));
   }
@@ -1201,7 +1209,10 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
 
 inline std::vector<SettingInfo> buildSystemFilesCacheSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(6);
+  settings.reserve(8);
+  // Moved here from Home so Home stays minimal.
+  settings.push_back(SettingInfo::Action(StrId::STR_BROWSE_FILES, SettingAction::OpenFileBrowser));
+  settings.push_back(SettingInfo::Action(StrId::STR_FILE_TRANSFER, SettingAction::OpenFileTransfer));
   addSettingByName(settings, allSettings, StrId::STR_SHOW_HIDDEN_FILES);
   addSettingByName(settings, allSettings, StrId::STR_HIDE_FILE_EXTENSION);
   addSettingByName(settings, allSettings, StrId::STR_FILE_BROWSER_DISPLAY);

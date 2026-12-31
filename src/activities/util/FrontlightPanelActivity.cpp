@@ -24,6 +24,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/frontlightHeaderIcons.h"
+#include "components/icons/lightPresetIcons.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/readingStatsIcons.h"
 #include "components/icons/tablerIcons.h"
@@ -108,9 +109,10 @@ void FrontlightPanelActivity::onExit() {
   // Debounced persistence: one SPIFFS write on close, never per slider tick.
   const bool inversionChanged = initialInversion != static_cast<bool>(SETTINGS.screenInverted);
   const bool touchscreenChanged = initialTouchscreenDisabled != static_cast<bool>(SETTINGS.disableReaderTouchscreen);
-  const bool frontlightChanged = !context.showReaderDetails &&
-                                 (SETTINGS.frontlightBrightness != brightness || SETTINGS.frontlightWarmth != warmth ||
-                                  SETTINGS.frontlightOn != (Frontlight.isOn() ? 1 : 0));
+  const bool frontlightChanged =
+      presetsChanged || (!context.showReaderDetails &&
+                         (SETTINGS.frontlightBrightness != brightness || SETTINGS.frontlightWarmth != warmth ||
+                          SETTINGS.frontlightOn != (Frontlight.isOn() ? 1 : 0)));
   if (frontlightChanged || inversionChanged || touchscreenChanged) {
     if (!context.showReaderDetails) {
       SETTINGS.frontlightBrightness = brightness;
@@ -189,6 +191,31 @@ void FrontlightPanelActivity::adjustWarmth(const int delta) {
   if (next == warmth) return;
   warmth = static_cast<uint8_t>(next);
   Frontlight.setWarmth(warmth);
+  requestUpdate();
+}
+
+void FrontlightPanelActivity::applyPreset(const int index) {
+  const bool day = index == 0;
+  brightness = day ? SETTINGS.lightDayBrightness : SETTINGS.lightNightBrightness;
+  warmth = day ? SETTINGS.lightDayWarmth : SETTINGS.lightNightWarmth;
+  Frontlight.setBrightness(brightness);
+  if (Frontlight.hasColorTemperature()) Frontlight.setWarmth(warmth);
+  Frontlight.setOn(true);
+  observedLightOn = true;
+  savedPreset = -1;
+  requestUpdate();
+}
+
+void FrontlightPanelActivity::savePreset(const int index) {
+  if (index == 0) {
+    SETTINGS.lightDayBrightness = brightness;
+    SETTINGS.lightDayWarmth = warmth;
+  } else {
+    SETTINGS.lightNightBrightness = brightness;
+    SETTINGS.lightNightWarmth = warmth;
+  }
+  presetsChanged = true;  // Written once when the panel closes.
+  savedPreset = static_cast<int8_t>(index);
   requestUpdate();
 }
 
@@ -327,6 +354,26 @@ void FrontlightPanelActivity::loop() {
     return;
   }
 
+  if (!context.showReaderDetails && uiReady && mappedInput.hasTouchHardware()) {
+    int lx = 0;
+    int ly = 0;
+    if (mappedInput.wasScreenLongPress(lx, ly)) {
+      for (int i = 0; i < 2; ++i) {
+        if (presetRects[i].width > 0 && presetRects[i].contains(static_cast<int16_t>(lx), static_cast<int16_t>(ly))) {
+          savePreset(i);
+          return;
+        }
+      }
+    }
+    for (int i = 0; i < 2; ++i) {
+      const auto& r = presetRects[i];
+      if (r.width > 0 && mappedInput.wasTapInRect(r.x, r.y, r.width, r.height)) {
+        applyPreset(i);
+        return;
+      }
+    }
+  }
+
   if (uiReady) {
     const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
     if (snap.touchPressed || snap.touchHeld || snap.touchReleased) {
@@ -389,8 +436,9 @@ int FrontlightPanelActivity::computePanelBottom() {
   }
   // The warmth row adds one row, its label line, and one gap of each size.
   const int warmthRows = static_cast<int>(Frontlight.hasColorTemperature());
-  const int rowCount = 2 + warmthRows;
-  const int largeGapCount = 3 + warmthRows;
+  // +1 row and gap for the Day / Night presets.
+  const int rowCount = 3 + warmthRows;
+  const int largeGapCount = 4 + warmthRows;
   const int smallGapCount = 1 + warmthRows;
   const auto sheet = frontlightSheetProps();
   const auto safe = uiTarget.deviceContext().safeArea;
@@ -567,6 +615,30 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
     screen.target().text(screen.takeTop(lh, panelSpaceSm).inset(sideInset), line, theme.bodyText);
     addStepSlider(screen, screen.takeTop(rowH, panelSpaceLg).inset(sideInset), warmth, ACTION_WARMTH,
                   ACTION_WARMTH_STEP);
+  }
+
+  // Day / Night presets: tap applies, long-press stores the current light.
+  {
+    const fui::Rect presetRow = screen.takeTop(rowH, panelSpaceLg).inset(sideInset);
+    const int16_t gap = static_cast<int16_t>(theme.spaceLg * 2);
+    const int16_t halfW = static_cast<int16_t>((presetRow.width - gap) / 2);
+    const fui::BitmapRef presetIcons[2] = {fui::bitmapFromIcon(icon_sun_24), fui::bitmapFromIcon(icon_moon_24)};
+    for (int i = 0; i < 2; ++i) {
+      const fui::Rect r{static_cast<int16_t>(presetRow.x + i * (halfW + gap)), presetRow.y, halfW, presetRow.height};
+      presetRects[i] = r;
+      screen.target().stroke(r, fui::Paint::solid(fui::Color::Black), 2,
+                             static_cast<uint8_t>(std::min<int>(r.height / 2, 14)));
+      const char* label = savedPreset == i ? tr(STR_LIGHT_PRESET_SAVED)
+                                           : (i == 0 ? tr(STR_LIGHT_PRESET_DAY) : tr(STR_LIGHT_PRESET_NIGHT));
+      const int16_t presetIconW = static_cast<int16_t>(presetIcons[i].width);
+      const int16_t textW = screen.target().measureText(theme.bodyText.font, label, theme.bodyText).width;
+      const int16_t contentW = static_cast<int16_t>(presetIconW + theme.spaceMd + textW);
+      const int16_t cx = static_cast<int16_t>(r.x + (r.width - contentW) / 2);
+      screen.target().bitmap(fui::Rect{cx, r.y, presetIconW, r.height}, presetIcons[i], fui::BitmapMode::Center);
+      screen.target().text(fui::Rect{static_cast<int16_t>(cx + presetIconW + theme.spaceMd),
+                                     static_cast<int16_t>(r.y + (r.height - lh) / 2), textW, lh},
+                           label, theme.bodyText);
+    }
   }
 
   screen.spacer(panelSpaceLg);

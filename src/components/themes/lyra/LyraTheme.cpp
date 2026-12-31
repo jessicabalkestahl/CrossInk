@@ -19,6 +19,7 @@
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/petIcons.h"
 #include "components/icons/readingStatsIcons.h"
 #include "fontIds.h"
 
@@ -54,6 +55,7 @@ int mainMenuIconYOffset(const UIIcon icon) {
       return -4;
     case UIIcon::Opds:
     case UIIcon::Plugins:
+    case UIIcon::Paw:
       return -4;
     default:
       return 0;
@@ -81,6 +83,8 @@ const freeink::Icon* LyraTheme::iconForName(UIIcon icon, uint32_t size) {
         return &icon_lyra_library_24;
       case UIIcon::Plugins:
         return &icon_puzzle_24;
+      case UIIcon::Paw:
+        return &icon_paw_print_24;
       default:
         return nullptr;
     }
@@ -106,6 +110,8 @@ const freeink::Icon* LyraTheme::iconForName(UIIcon icon, uint32_t size) {
         return &icon_lyra_library_32;
       case UIIcon::Plugins:
         return &icon_puzzle_32;
+      case UIIcon::Paw:
+        return &icon_paw_print_32;
       case UIIcon::Wifi:
         return &icon_wifi_32;
       case UIIcon::Hotspot:

@@ -29,6 +29,8 @@
 #include "FontSelectionActivity.h"
 #include "HyphenationManagerActivity.h"
 #include "activities/home/FileBrowserActivity.h"
+#include "activities/home/SavedItemsHomeActivity.h"
+#include "activities/reader/BookStatsActivity.h"
 #include "util/PluginEvents.h"
 #if CROSSINK_SCALABLE_FONTS
 #include "TtfRenderOptionsActivity.h"
@@ -1738,6 +1740,32 @@ void SettingsActivity::toggleCurrentSetting() {
         break;
       case SettingAction::ClearCache:
         startActivityForResult(std::make_unique<ClearCacheActivity>(renderer, mappedInput), resultHandler);
+        break;
+      case SettingAction::OpenReadingStats: {
+        const GlobalReadingStats global = GlobalReadingStats::load();
+        auto stats = makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, std::string(tr(STR_READING_STATS)),
+                                                          std::string{}, BookReadingStats{}, -1.0f, false, 0, global);
+        if (!stats) {
+          LOG_ERR("SET", "OOM: Reading Stats activity");
+          break;
+        }
+        startActivityForResult(std::move(stats), [this](const ActivityResult&) { requestUpdate(); });
+        break;
+      }
+      case SettingAction::OpenSavedItems: {
+        auto saved = makeUniqueNoThrow<SavedItemsHomeActivity>(renderer, mappedInput);
+        if (!saved) {
+          LOG_ERR("SET", "OOM: saved items activity");
+          break;
+        }
+        startActivityForResult(std::move(saved), [this](const ActivityResult&) { requestUpdate(); });
+        break;
+      }
+      case SettingAction::OpenFileBrowser:
+        activityManager.goToFileBrowser();
+        break;
+      case SettingAction::OpenFileTransfer:
+        activityManager.goToFileTransfer();
         break;
       case SettingAction::CheckForUpdates:
         silentRestartToNetwork(NetworkBootTarget::OTA);

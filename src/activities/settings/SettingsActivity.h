@@ -67,6 +67,10 @@ enum class SettingAction {
   DownloadFonts,
   TtfRendering,
   ClockSync,
+  OpenReadingStats,
+  OpenSavedItems,
+  OpenFileBrowser,
+  OpenFileTransfer,
 };
 
 struct SettingInfo {

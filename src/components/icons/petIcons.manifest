@@ -1,0 +1,6 @@
+# Reading pet menu icon. Regenerate with:
+# python3 scripts/generate_icons.py --library lucide \
+#   --manifest src/components/icons/petIcons.manifest \
+#   --sizes 24,32 \
+#   --out src/components/icons/petIcons.h
+paw-print = paw-print

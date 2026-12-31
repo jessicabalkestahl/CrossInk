@@ -11,6 +11,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/icons/listIcons.h"
+#include "components/icons/petIcons.h"
 
 // Shared glue for activities hosting a FreeInkApp: the font-bound render
 // target and the touch snapshot FreeInkApp routing consumes.
@@ -147,6 +148,8 @@ inline freeink::ui::BitmapRef listIconFor(const UIIcon icon, const int size = 24
         return freeink::ui::bitmapFromIcon(icon_wifi_32);
       case UIIcon::Library:
         return freeink::ui::bitmapFromIcon(icon_landmark_32);
+      case UIIcon::Paw:
+        return freeink::ui::bitmapFromIcon(icon_paw_print_32);
       case UIIcon::Opds:
         return freeink::ui::bitmapFromIcon(icon_lyra_library_32);
       case UIIcon::Hotspot:
@@ -172,6 +175,8 @@ inline freeink::ui::BitmapRef listIconFor(const UIIcon icon, const int size = 24
       return freeink::ui::bitmapFromIcon(icon_wifi_24);
     case UIIcon::Library:
       return freeink::ui::bitmapFromIcon(icon_landmark_24);
+    case UIIcon::Paw:
+      return freeink::ui::bitmapFromIcon(icon_paw_print_24);
     case UIIcon::Opds:
       return freeink::ui::bitmapFromIcon(icon_lyra_library_24);
     case UIIcon::Hotspot:

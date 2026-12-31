@@ -1,11 +1,13 @@
 [![Buy me a coffee](docs/images/buy-me-a-coffee.svg)](https://ko-fi.com/jessicabalkestahl)
 
-> **This is a personal fork of [CrossInk](https://github.com/uxjulia/CrossInk)** by uxjulia, with a few small additions on top. It follows the latest CrossInk release (currently v2.1.0) and runs on the same devices, including the **EEGO Reader A4**.
+> **This is a personal fork of [CrossInk](https://github.com/uxjulia/CrossInk)** by uxjulia, with a few additions on top. It follows the latest CrossInk release (currently v2.1.0) and runs on the same devices, including the **EEGO Reader A4**.
 
 ## What this fork adds
 
 - **Cover + Stats sleep screen**: the cover of the book you're reading fills the whole screen in soft grayscale, with a small floating label at the bottom showing how far through the book you are and your current reading streak. Find it under **Settings → Display → Sleep Screen → Wallpaper → Cover + Stats**. For the best result, set **Cover Filter** to **None**.
 - **Change a book's cover**: don't like a book's cover? Put any JPG or PNG on the SD card, open the book, open the reader menu (press **Confirm**, or swipe up on touch devices), go to the **Settings** tab and choose **Change Cover**. The new cover is used on Home, in the library and on the sleep screen. **Restore Original Cover** in the same place brings the original back. The book file itself is never modified.
+- **Mochi theme and reading pet**: pick **Settings → Display → UI Theme → Mochi** for a minimal Home with Mochi, a little reading fox, at the top, your current book below and **Library · Pet · Settings** tabs. Mochi's mood follows your reading (missing you, curious, happy) with a new line each day, and it levels up as you read. Going away? On the Pet screen, **hibernate** Mochi for 1–3 days and your streak pauses instead of breaking. You start with 3 hibernation days and each level-up gives one back. Rename it under **Settings → Display → Pet Name**.
+- **Day / Night light presets**: in the light panel (swipe down), tap **Day** or **Night** to switch your brightness and warmth in one go. Long-press either one to save your current light as that preset.
 - **Streak Day Starts At**: choose when a new reading-streak day begins, from **Midnight** (the default, same as CrossInk) to **5 AM**. With **3 AM**, a late-night session at 1 AM still counts toward the previous day, so your streak doesn't break. Find it under **Settings → System → Reading Stats**.
 
 Have an idea for a feature? [Open an issue](https://github.com/jessicabalkestahl/CrossInk/issues) and tell me about it. I'd be happy to consider bringing it to life.

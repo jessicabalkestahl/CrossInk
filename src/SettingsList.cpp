@@ -45,12 +45,13 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme,
                         {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_MINIMAL, StrId::STR_THEME_DASHBOARD,
                          StrId::STR_THEME_LYRA, StrId::STR_THEME_LYRA_EXTENDED, StrId::STR_THEME_LYRA_CAROUSEL,
-                         StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID},
+                         StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID, StrId::STR_THEME_MOCHI},
                         "uiTheme", StrId::STR_CAT_DISPLAY)
           .withEnumRawValues({CrossPointSettings::UI_THEME::CLASSIC, CrossPointSettings::UI_THEME::MINIMAL,
                               CrossPointSettings::UI_THEME::DASHBOARD, CrossPointSettings::UI_THEME::LYRA,
                               CrossPointSettings::UI_THEME::LYRA_3_COVERS, CrossPointSettings::UI_THEME::LYRA_CAROUSEL,
-                              CrossPointSettings::UI_THEME::ROUNDEDRAFF, CrossPointSettings::UI_THEME::COVER_GRID}));
+                              CrossPointSettings::UI_THEME::ROUNDEDRAFF, CrossPointSettings::UI_THEME::COVER_GRID,
+                              CrossPointSettings::UI_THEME::MOCHI}));
   add(SettingInfo::Toggle(StrId::STR_SWAP_LIBRARY_FILE_BROWSER, &CrossPointSettings::swapLibraryFileBrowser,
                           "swapLibraryFileBrowser", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Enum(StrId::STR_UI_SCALE, &CrossPointSettings::uiScale, {StrId::STR_SMALL, StrId::STR_LARGE},
@@ -315,6 +316,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                                                   std::end(WifiTransmitPower::TRANSMIT_POWER_LEVELS))));
   add(SettingInfo::String(StrId::STR_DEVICE_NAME, SETTINGS.deviceName, sizeof(SETTINGS.deviceName), "deviceName",
                           StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::String(StrId::STR_PET_NAME, SETTINGS.petName, sizeof(SETTINGS.petName), "petName",
+                          StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Value(
       StrId::STR_TIME_TO_SLEEP, &CrossPointSettings::sleepTimeoutMinutes,
       {CrossPointSettings::MIN_SLEEP_TIMEOUT_MINUTES, CrossPointSettings::MAX_SLEEP_TIMEOUT_MINUTES, 1},
@@ -358,6 +361,13 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::frontlightBrightness, {0, 100, 5},
                          "frontlightBrightness"));
   add(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::frontlightWarmth, {0, 100, 5}, "frontlightWarmth"));
+  // Light panel Day / Night presets (category-less: edited from the panel by long-press).
+  add(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::lightDayBrightness, {0, 100, 1},
+                         "lightDayBrightness"));
+  add(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::lightDayWarmth, {0, 100, 1}, "lightDayWarmth"));
+  add(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::lightNightBrightness, {0, 100, 1},
+                         "lightNightBrightness"));
+  add(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::lightNightWarmth, {0, 100, 1}, "lightNightWarmth"));
   add(SettingInfo::Toggle(StrId::STR_FRONTLIGHT, &CrossPointSettings::frontlightOn, "frontlightOn"));
 
   // --- KOReader Sync (web-only, uses KOReaderCredentialStore) ---

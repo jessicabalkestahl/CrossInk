@@ -36,6 +36,7 @@
 #include "FilenameFontSystem.h"
 #include "GlobalActions.h"
 #include "MappedInputManager.h"
+#include "PetActivity.h"
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
 #include "SavedItemsHomeActivity.h"
@@ -67,6 +68,7 @@ enum class HomeMenuAction {
   Bookmarks,
   FileTransfer,
   Settings,
+  Pet,
 };
 
 struct HomeMenuEntry {
@@ -329,7 +331,11 @@ bool isDashboardTheme() {
   return static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::DASHBOARD;
 }
 
-bool usesMinimalHomeInteraction() { return isMinimalTheme() || isDashboardTheme(); }
+bool isMochiTheme() {
+  return static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::MOCHI;
+}
+
+bool usesMinimalHomeInteraction() { return isMinimalTheme() || isDashboardTheme() || isMochiTheme(); }
 
 bool showMinimalHomeButtonHints(const MappedInputManager& mappedInput) { return !mappedInput.hasTouch(); }
 
@@ -1609,6 +1615,9 @@ void HomeActivity::loop() {
           case HomeMenuAction::FileTransfer:
             onFileTransferOpen();
             break;
+          case HomeMenuAction::Pet:
+            onPetOpen();
+            break;
           case HomeMenuAction::ContinueReading:
           case HomeMenuAction::Settings:
             break;
@@ -1717,6 +1726,11 @@ void HomeActivity::loop() {
     auto activateMinimalHomeNav = [this](int index) {
       switch (index) {
         case 0:
+          // Mochi's first slot is the reading pet instead of the menu.
+          if (isMochiTheme()) {
+            onPetOpen();
+            break;
+          }
           minimalMenuOpen = true;
           minimalMenuIndex = 0;
           requestUpdate();
@@ -1855,6 +1869,9 @@ void HomeActivity::loop() {
         break;
       case HomeMenuAction::Settings:
         onSettingsOpen();
+        break;
+      case HomeMenuAction::Pet:
+        onPetOpen();
         break;
     }
   };
@@ -2250,7 +2267,7 @@ void HomeActivity::render(RenderLock&&) {
     }
     if (showMinimalHomeButtonHints(mappedInput)) {
       MinimalTheme::setHomeButtonHintSelection(minimalHomeNavIndex);
-      GUI.drawButtonHints(renderer, tr(STR_MENU),
+      GUI.drawButtonHints(renderer, isMochiTheme() ? tr(STR_PET) : tr(STR_MENU),
                           SETTINGS.isLibraryFileBrowserSwapped() ? tr(STR_LIBRARY) : tr(STR_BROWSE),
                           tr(STR_SETTINGS_SHORT), recentBooks.empty() ? "" : tr(STR_READ));
     }
@@ -2443,6 +2460,18 @@ void HomeActivity::onContinueReading() {
 }
 
 void HomeActivity::onLibraryOpen() { activityManager.goToLibrary(); }
+
+void HomeActivity::onPetOpen() {
+  auto pet = makeUniqueNoThrow<PetActivity>(renderer, mappedInput);
+  if (!pet) {
+    LOG_ERR("HOME", "OOM: pet activity");
+    return;
+  }
+  startActivityForResult(std::move(pet), [this](const ActivityResult&) {
+    mappedInput.suppressNextConfirmRelease();
+    requestUpdate();
+  });
+}
 
 void HomeActivity::onSettingsOpen() { activityManager.goToSettings(); }
 

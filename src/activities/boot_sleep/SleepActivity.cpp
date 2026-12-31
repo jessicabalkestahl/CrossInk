@@ -1174,7 +1174,7 @@ void SleepActivity::renderCoverStatsSleepScreen() const {
   }
 
   // Floating pill near the bottom: "NN%" | flame + streak, with a slim progress bar underneath.
-  constexpr int iconSize = 22;
+  constexpr int iconSize = 24;  // StreakIcon native size; drawIcon does not scale
   constexpr int iconGap = 6;
   constexpr int pillPadX = 18;
   constexpr int pillPadY = 10;

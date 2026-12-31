@@ -14,6 +14,7 @@
 
 #include "DailyReadingStats.h"
 #include "TwoSlotFile.h"
+#include "pet/ReadingPet.h"
 #include "sync/SyncFiles.h"
 #include "util/StatsStorage.h"
 
@@ -538,9 +539,10 @@ uint16_t GlobalReadingStats::currentReadingStreak(const ReadingStatsDate* today)
   if (loadServerStreak(server)) {
     mergeReadingHistory(server.readingHistoryAnchorDay, server.readingHistoryBits, readingHistoryAnchorDay,
                         readingHistoryBits);
-    return computeReadingHistoryCurrentStreak(server.readingHistoryAnchorDay, server.readingHistoryBits, today);
+    return ReadingPet::streakWithPauses(server.readingHistoryAnchorDay, server.readingHistoryBits, today);
   }
-  return computeReadingHistoryCurrentStreak(readingHistoryAnchorDay, readingHistoryBits, today);
+  // Days the reading pet hibernated neither count nor break the streak.
+  return ReadingPet::streakWithPauses(readingHistoryAnchorDay, readingHistoryBits, today);
 }
 
 uint16_t GlobalReadingStats::currentReadingStreak(const ReadingStatsDateTime* now) const {

@@ -50,6 +50,12 @@ class FrontlightPanelActivity final : public Activity {
   int16_t panelSpaceSm = 0;
   int16_t panelSpaceLg = 0;
   freeink::ui::Rect drawerHandleRect{};
+  // Day / Night preset buttons (screen coordinates). Tap applies, long-press saves.
+  freeink::ui::Rect presetRects[2]{};
+  int8_t savedPreset = -1;  // Briefly labels the preset just saved.
+  bool presetsChanged = false;
+  void applyPreset(int index);
+  void savePreset(int index);
   std::vector<std::string> readerTitleLines;
   std::vector<std::string> readerProgressLines;
   // Cleared by computePanelBottom() when the chapter line cannot fit beside

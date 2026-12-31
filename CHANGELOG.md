@@ -1,3 +1,20 @@
+## [1.2.0] - 2026-12-31
+
+### Added
+
+- Mochi theme (Settings > Display > UI Theme > Mochi): a minimal Home with Mochi, a reading-pet fox, at the top, the current book below and Library, Pet and Settings tabs. Other themes are unchanged.
+- Reading pet: Mochi's mood follows your reading (missing you, curious, happy) with a new line each day, and it levels up from minutes read and books finished. Rename it under Settings > Display > Pet Name.
+- Hibernation on the Pet screen: going away? Put Mochi to sleep for 1 to 3 days and your streak pauses instead of breaking. Reading wakes it up. You start with 3 hibernation days and each level-up gives one back.
+- Day and Night presets in the light panel: tap to apply, long-press to save the current brightness and warmth.
+
+### Changed
+
+- Reading Stats and Bookmarks & Clippings are also at the top of Settings > Reader; Browse Files and File Transfer are also in Settings > System > Files & Cache.
+
+### Fixed
+
+- The streak flame on the Cover + Stats sleep screen is no longer garbled.
+
 ## [1.1.0] - 2026-12-30
 
 Based on CrossInk v2.1.0.

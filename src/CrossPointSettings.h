@@ -379,7 +379,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     MINIMAL = 5,
     DASHBOARD = 6,
     COVER_GRID = 7,
-    UI_THEME_COUNT = 8
+    MOCHI = 8,
+    UI_THEME_COUNT = 9
   };
   enum RECENT_BOOKS_VIEW { RECENT_BOOKS_LIST = 0, RECENT_BOOKS_GRID = 1, RECENT_BOOKS_VIEW_COUNT };
 
@@ -725,6 +726,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // debounced by the panel (saved once on exit), not per slider tick.
   uint8_t frontlightBrightness = 60;
   uint8_t frontlightWarmth = 50;  // 0 = cool .. 100 = warm
+  // Day / Night presets in the light panel: tap applies, long-press saves the current light.
+  uint8_t lightDayBrightness = 70;
+  uint8_t lightDayWarmth = 20;
+  uint8_t lightNightBrightness = 15;
+  uint8_t lightNightWarmth = 85;
   uint8_t frontlightOn = 0;
 #if FREEINK_DEVICE_PICCO
   enum class SlideSwitchAction : uint8_t { Light, NightMode, TouchControls, TiltPageTurn };
@@ -748,6 +754,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint16_t keyboardLayouts = 0;
   // Custom KOReader sync device display name. Empty means use the hardware default.
   char deviceName[21] = "";
+  char petName[21] = "";  // Reading pet name; empty shows "Mochi".
   // Quick Resume: keep current content visible with moon icon instead of showing a static sleep screen.
   uint8_t quickResumeSleepScreen = QUICK_RESUME_NEVER;
   // Master switch for automatic reading statistics; Time Left pace remains independent.
